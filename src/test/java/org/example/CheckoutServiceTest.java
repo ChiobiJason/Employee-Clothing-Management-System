@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CheckoutServiceTest {
@@ -233,5 +234,81 @@ class CheckoutServiceTest {
         assertThrows(IllegalArgumentException.class, checkoutService::prepareCheckout);
         assertEquals(4000, employee.getEmployeeAccount().getAccountBalance());
         assertEquals(1, cap.getQuantityAvailable());
+    }
+
+    @Test
+    void completedPurchaseIsStoredInPurchaseHistory() {
+        Employee employee = new Employee("Jane", "Doe", 101);
+        Clothing shirt = new Clothing("Polo Shirt", "Shirt", 1500, 4);
+        PurchaseHistory purchaseHistory = new PurchaseHistory();
+        CheckoutService checkoutService = new CheckoutService(
+                employee, List.of(new CheckoutRequestItem(shirt, 1)), purchaseHistory
+        );
+        PendingCheckout pendingCheckout = checkoutService.prepareCheckout();
+
+        assertEquals(0, checkoutService.getPurchaseHistory().size());
+        Purchase purchase = checkoutService.completeCheckout(pendingCheckout, false);
+
+        assertEquals(List.of(purchase), checkoutService.getPurchaseHistory());
+        assertEquals(List.of(purchase), purchaseHistory.getPurchases());
+        assertEquals(employee, purchase.getEmployeeWhoMadeThePurchase());
+        assertEquals(1500, purchase.getTotalPurchaseCost());
+        assertEquals(1500, purchase.getAllowanceUsedForPurchase());
+        assertEquals(0, purchase.getAmountToBeDeductedFromPayroll());
+        assertNotNull(purchase.getPurchaseTimestamp());
+    }
+
+    @Test
+    void declinedAndFailedCheckoutsAreLeftOutOfPurchaseHistory() {
+        Employee employee = new Employee("Jane", "Doe", 101);
+        Clothing jacket = new Clothing("Winter Jacket", "Outerwear", 3000, 2);
+        Clothing cap = new Clothing("Cap", "Hat", 3000, 1) {
+            @Override
+            public void reduceStock(int quantityToBeTakenFromStock) {
+                throw new IllegalArgumentException("stock update failed");
+            }
+        };
+        PurchaseHistory purchaseHistory = new PurchaseHistory();
+        CheckoutService declinedCheckout = new CheckoutService(
+                employee, List.of(new CheckoutRequestItem(jacket, 2)), purchaseHistory
+        );
+        PendingCheckout declined = declinedCheckout.prepareCheckout();
+        assertThrows(IllegalArgumentException.class, () -> declinedCheckout.completeCheckout(declined, false));
+
+        CheckoutService failedCheckout = new CheckoutService(
+                employee, List.of(new CheckoutRequestItem(jacket, 1), new CheckoutRequestItem(cap, 1)),
+                purchaseHistory
+        );
+        PendingCheckout failed = failedCheckout.prepareCheckout();
+        assertThrows(IllegalArgumentException.class, () -> failedCheckout.completeCheckout(failed, true));
+
+        assertEquals(0, purchaseHistory.getPurchases().size());
+        assertEquals(4000, employee.getEmployeeAccount().getAccountBalance());
+    }
+
+    @Test
+    void sharedPurchaseHistoryKeepsEachEmployeesPurchases() {
+        Employee jane = new Employee("Jane", "Doe", 101);
+        Employee john = new Employee("John", "Smith", 102);
+        Clothing shirt = new Clothing("Polo Shirt", "Shirt", 1000, 3);
+        Clothing cap = new Clothing("Cap", "Hat", 1000, 3);
+        PurchaseHistory purchaseHistory = new PurchaseHistory();
+        CheckoutService janeCheckout = new CheckoutService(
+                jane, List.of(new CheckoutRequestItem(shirt, 1)), purchaseHistory
+        );
+        CheckoutService johnCheckout = new CheckoutService(
+                john, List.of(new CheckoutRequestItem(cap, 1)), purchaseHistory
+        );
+
+        Purchase janePurchase = janeCheckout.completeCheckout(janeCheckout.prepareCheckout(), false);
+        Purchase johnPurchase = johnCheckout.completeCheckout(johnCheckout.prepareCheckout(), false);
+
+        assertEquals(List.of(janePurchase), janeCheckout.getPurchaseHistory());
+        assertEquals(List.of(johnPurchase), johnCheckout.getPurchaseHistory());
+        assertEquals(List.of(janePurchase, johnPurchase), purchaseHistory.getPurchases());
+        assertThrows(UnsupportedOperationException.class, () -> purchaseHistory.getPurchases().clear());
+        assertThrows(IllegalArgumentException.class, () -> new CheckoutService(jane, List.of(
+                new CheckoutRequestItem(shirt, 1)
+        ), null));
     }
 }

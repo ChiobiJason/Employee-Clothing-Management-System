@@ -64,6 +64,38 @@ public class Employee {
     }
 
     /**
+     * Restores an employee with an existing allowance account.
+     *
+     * @param firstName - employee first name
+     * @param lastName - employee last name
+     * @param middleName - employee middle name
+     * @param preferredName - name the employee prefers to use
+     * @param employeeId - employee id
+     * @param employeeAccount - existing clothing allowance account
+     */
+    Employee(String firstName, String lastName, String middleName, String preferredName, int employeeId,
+             Account employeeAccount) {
+        validateAccount(employeeAccount);
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.middleName = middleName;
+        this.preferredName = preferredName;
+        this.employeeId = employeeId;
+        this.employeeAccount = employeeAccount;
+    }
+
+    /**
+     * Checks that the restored account exists.
+     *
+     * @param employeeAccount - existing clothing allowance account
+     */
+    private void validateAccount(Account employeeAccount) {
+        if (employeeAccount == null) {
+            throw new IllegalArgumentException("Employee account cannot be null");
+        }
+    } //validateAccount
+
+    /**
      * Returns the employee first name.
      *
      * @return - employee first name

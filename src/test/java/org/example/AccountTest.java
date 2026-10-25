@@ -79,4 +79,13 @@ class AccountTest {
         assertThrows(IllegalArgumentException.class, () -> account.restoreDeductedAllowance(-1));
         assertEquals(4000, account.getAccountBalance());
     }
+
+    @Test
+    void parseDollarsToCentsReadsWholeDollarsAndCents() {
+        assertEquals(1500, Account.parseDollarsToCents("15"));
+        assertEquals(1550, Account.parseDollarsToCents("15.5"));
+        assertEquals(2599, Account.parseDollarsToCents("25.99"));
+        assertThrows(IllegalArgumentException.class, () -> Account.parseDollarsToCents("-1"));
+        assertThrows(IllegalArgumentException.class, () -> Account.parseDollarsToCents("15.999"));
+    }
 }

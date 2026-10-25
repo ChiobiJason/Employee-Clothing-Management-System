@@ -31,7 +31,26 @@ public class Purchase {
     public Purchase(Employee employeeWhoMadeThePurchase, List<PurchaseItem> purchaseItems,
                     int totalPurchaseCost, int allowanceUsedForPurchase,
                     int amountToBeDeductedFromPayroll, Instant completedPurchaseTimestamp) {
-        this.purchaseId = UUID.randomUUID();
+        this(UUID.randomUUID(), employeeWhoMadeThePurchase, purchaseItems, totalPurchaseCost,
+                allowanceUsedForPurchase, amountToBeDeductedFromPayroll, completedPurchaseTimestamp);
+    }
+
+    /**
+     * Restores a completed purchase with its original id and timestamp.
+     *
+     * @param purchaseId - purchase id
+     * @param employeeWhoMadeThePurchase - employee who completed the purchase
+     * @param purchaseItems - purchase lines with captured prices
+     * @param totalPurchaseCost - total cost in cents
+     * @param allowanceUsedForPurchase - allowance used in cents
+     * @param amountToBeDeductedFromPayroll - payroll deduction in cents
+     * @param completedPurchaseTimestamp - time the purchase completed
+     */
+    Purchase(UUID purchaseId, Employee employeeWhoMadeThePurchase, List<PurchaseItem> purchaseItems,
+             int totalPurchaseCost, int allowanceUsedForPurchase, int amountToBeDeductedFromPayroll,
+             Instant completedPurchaseTimestamp) {
+        validatePurchaseId(purchaseId);
+        this.purchaseId = purchaseId;
         this.employeeWhoMadeThePurchase = employeeWhoMadeThePurchase;
         this.purchaseItems = List.copyOf(purchaseItems);
         this.totalPurchaseCost = totalPurchaseCost;
@@ -39,6 +58,17 @@ public class Purchase {
         this.amountToBeDeductedFromPayroll = amountToBeDeductedFromPayroll;
         this.completedPurchaseTimestamp = completedPurchaseTimestamp;
     }
+
+    /**
+     * Checks that the purchase id exists.
+     *
+     * @param purchaseId - purchase id
+     */
+    private void validatePurchaseId(UUID purchaseId) {
+        if (purchaseId == null) {
+            throw new IllegalArgumentException("Purchase id cannot be null");
+        }
+    } //validatePurchaseId
 
     /**
      * Returns the id of this purchase.

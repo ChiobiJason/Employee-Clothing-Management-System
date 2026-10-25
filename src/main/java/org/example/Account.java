@@ -12,8 +12,108 @@ public class Account {
     private int accountBalance;
 
     public Account() {
-        accountBalance = STANDARD_CLOTHING_ALLOWANCE_IN_CENTS;
+        this(STANDARD_CLOTHING_ALLOWANCE_IN_CENTS);
     }
+
+    /**
+     * Restores an allowance balance in cents.
+     *
+     * @param accountBalance - allowance balance in cents
+     */
+    Account(int accountBalance) {
+        validateOpeningBalance(accountBalance);
+        this.accountBalance = accountBalance;
+    }
+
+    /**
+     * Reads a dollar amount such as 15.00 and returns cents.
+     *
+     * @param dollarAmount - dollar amount entered by a person
+     * @return - amount in cents
+     */
+    public static int parseDollarsToCents(String dollarAmount) {
+        validateDollarAmountText(dollarAmount);
+        String amount = dollarAmount.trim();
+        int dollars = parseDollarDigits(readDollarsPart(amount));
+        int cents = parseDollarDigits(readCentsPart(amount));
+        return Math.addExact(Math.multiplyExact(dollars, 100), cents);
+    } //parseDollarsToCents
+
+    /**
+     * Checks that a restored balance is not negative.
+     *
+     * @param accountBalance - allowance balance in cents
+     */
+    private static void validateOpeningBalance(int accountBalance) {
+        if (accountBalance < 0) {
+            throw new IllegalArgumentException("Account balance cannot be negative");
+        }
+    } //validateOpeningBalance
+
+    /**
+     * Checks that a dollar amount was entered.
+     *
+     * @param dollarAmount - dollar amount entered by a person
+     */
+    private static void validateDollarAmountText(String dollarAmount) {
+        if (dollarAmount == null || dollarAmount.isBlank()) {
+            throw new IllegalArgumentException("Dollar amount cannot be null or blank");
+        } else if (dollarAmount.trim().startsWith("-")) {
+            throw new IllegalArgumentException("Dollar amount cannot be negative");
+        }
+    } //validateDollarAmountText
+
+    /**
+     * Returns the dollars portion of an amount such as 15.99.
+     *
+     * @param dollarAmount - dollar amount entered by a person
+     * @return - digits before the decimal point
+     */
+    private static String readDollarsPart(String dollarAmount) {
+        int decimalPoint = dollarAmount.indexOf('.');
+        if (decimalPoint < 0) {
+            return dollarAmount;
+        } else if (decimalPoint == 0) {
+            return "0";
+        }
+        return dollarAmount.substring(0, decimalPoint);
+    } //readDollarsPart
+
+    /**
+     * Returns the two-digit cents portion of a dollar amount.
+     *
+     * @param dollarAmount - dollar amount entered by a person
+     * @return - two cent digits
+     */
+    private static String readCentsPart(String dollarAmount) {
+        int decimalPoint = dollarAmount.indexOf('.');
+        if (decimalPoint < 0) {
+            return "00";
+        }
+        String cents = dollarAmount.substring(decimalPoint + 1);
+        if (cents.length() == 1) {
+            cents = cents + "0";
+        }
+        if (cents.length() != 2 || dollarAmount.indexOf('.', decimalPoint + 1) >= 0) {
+            throw new IllegalArgumentException("Dollar amount must use at most two decimal places, such as 15.00");
+        }
+        return cents;
+    } //readCentsPart
+
+    /**
+     * Converts a digit string into a number.
+     *
+     * @param digits - digits to convert
+     * @return - parsed number
+     */
+    private static int parseDollarDigits(String digits) {
+        for (int i = 0; i < digits.length(); i++) {
+            if (!Character.isDigit(digits.charAt(i))) {
+                throw new IllegalArgumentException("Dollar amount must use digits, such as 15.00");
+            }
+        }
+        return Integer.parseInt(digits);
+    } //parseDollarDigits
 
     /**
      * Returns the current allowance balance in cents.

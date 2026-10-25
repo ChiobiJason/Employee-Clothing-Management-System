@@ -13,14 +13,45 @@ public class CheckoutService {
     private final Employee employeeMakingPurchase;
     private final List<CheckoutRequestItem> checkoutRequestItems;
     private final List<PendingCheckout> completedCheckouts;
+    private final PurchaseHistory purchaseHistory;
 
+    /**
+     * Creates a checkout for one employee and one request.
+     * Completed purchases are stored in a new purchase history.
+     *
+     * @param employeeMakingPurchase - employee making the purchase
+     * @param checkoutRequestItems - clothing items the employee wants to purchase
+     */
     public CheckoutService(Employee employeeMakingPurchase, List<CheckoutRequestItem> checkoutRequestItems) {
+        this(employeeMakingPurchase, checkoutRequestItems, new PurchaseHistory());
+    }
+
+    /**
+     * Creates a checkout that records completed purchases in a shared history.
+     *
+     * @param employeeMakingPurchase - employee making the purchase
+     * @param checkoutRequestItems - clothing items the employee wants to purchase
+     * @param purchaseHistory - history used for completed purchases
+     */
+    public CheckoutService(Employee employeeMakingPurchase, List<CheckoutRequestItem> checkoutRequestItems,
+                           PurchaseHistory purchaseHistory) {
         validateEmployee(employeeMakingPurchase);
         validateCheckoutRequestItems(checkoutRequestItems);
+        validatePurchaseHistory(purchaseHistory);
         this.employeeMakingPurchase = employeeMakingPurchase;
         this.checkoutRequestItems = List.copyOf(checkoutRequestItems);
         this.completedCheckouts = new ArrayList<>();
+        this.purchaseHistory = purchaseHistory;
     }
+
+    /**
+     * Returns this employee's completed purchases, oldest first.
+     *
+     * @return - completed purchases
+     */
+    public List<Purchase> getPurchaseHistory() {
+        return purchaseHistory.getPurchasesFor(employeeMakingPurchase);
+    } //getPurchaseHistory
 
     /**
      * Captures the prices, total, allowance, and payroll deduction for review.
@@ -69,32 +100,52 @@ public class CheckoutService {
      */
     private Purchase applyCheckoutUpdates(PendingCheckout pendingCheckout) {
         boolean allowanceWasDeducted = false;
+        boolean purchaseWasRecorded = false;
         List<PurchaseItem> reducedItems = new ArrayList<>();
+        Purchase purchase = null;
 
         try {
             allowanceWasDeducted = deductAllowanceForCheckout(pendingCheckout.getAllowanceUsedForPurchase());
             reduceStock(pendingCheckout.getPurchaseItems(), reducedItems);
-            Purchase purchase = createPurchase(pendingCheckout);
+            purchase = createPurchase(pendingCheckout);
+            recordCompletedPurchase(purchase);
+            purchaseWasRecorded = true;
             recordCompletedCheckout(pendingCheckout);
             return purchase;
         } catch (RuntimeException checkoutUpdateFailed) {
-            reverseCheckoutUpdates(allowanceWasDeducted, pendingCheckout.getAllowanceUsedForPurchase(), reducedItems);
+            reverseCheckoutUpdates(allowanceWasDeducted, pendingCheckout.getAllowanceUsedForPurchase(), reducedItems,
+                    purchaseWasRecorded, purchase);
             throw checkoutUpdateFailed;
         }
     } //applyCheckoutUpdates
 
     /**
-     * Restores stock and allowance changed by a failed checkout attempt.
+     * Restores stock, allowance, and purchase history changed by a failed checkout.
      *
      * @param allowanceWasDeducted - true when the allowance deduction succeeded
      * @param allowanceUsed - allowance captured on the pending checkout, in cents
      * @param reducedItems - purchase lines whose stock was already reduced
+     * @param purchaseWasRecorded - true when the purchase was added to history
+     * @param purchase - purchase recorded during the failed attempt
      */
     private void reverseCheckoutUpdates(boolean allowanceWasDeducted, int allowanceUsed,
-                                        List<PurchaseItem> reducedItems) {
+                                        List<PurchaseItem> reducedItems, boolean purchaseWasRecorded,
+                                        Purchase purchase) {
         restoreStock(reducedItems);
         restoreAllowance(allowanceWasDeducted, allowanceUsed);
+        removeRecordedPurchase(purchaseWasRecorded, purchase);
     } //reverseCheckoutUpdates
+
+    /**
+     * Checks that the shared purchase history exists.
+     *
+     * @param purchaseHistory - history used for completed purchases
+     */
+    private void validatePurchaseHistory(PurchaseHistory purchaseHistory) {
+        if (purchaseHistory == null) {
+            throw new IllegalArgumentException("Purchase history cannot be null");
+        }
+    } //validatePurchaseHistory
 
     /**
      * Checks that the employee making the purchase exists.
@@ -445,4 +496,25 @@ public class CheckoutService {
     private void recordCompletedCheckout(PendingCheckout pendingCheckout) {
         completedCheckouts.add(pendingCheckout);
     } //recordCompletedCheckout
+
+    /**
+     * Stores a finished purchase in the purchase history.
+     *
+     * @param purchase - completed purchase
+     */
+    private void recordCompletedPurchase(Purchase purchase) {
+        purchaseHistory.recordPurchase(purchase);
+    } //recordCompletedPurchase
+
+    /**
+     * Removes a purchase when checkout recorded it and then failed.
+     *
+     * @param purchaseWasRecorded - true when the purchase was added to history
+     * @param purchase - purchase to remove
+     */
+    private void removeRecordedPurchase(boolean purchaseWasRecorded, Purchase purchase) {
+        if (purchaseWasRecorded) {
+            purchaseHistory.removeRecordedPurchase(purchase);
+        }
+    } //removeRecordedPurchase
 }

@@ -21,14 +21,39 @@ public class PurchaseItem {
      * @param priceAtTimeOfPurchase - catalogue price in cents captured for this line
      */
     public PurchaseItem(Clothing clothingItemPurchased, int quantityPurchased, int priceAtTimeOfPurchase) {
-        this.purchaseItemId = UUID.randomUUID();
+        this(UUID.randomUUID(), clothingItemPurchased, quantityPurchased, priceAtTimeOfPurchase);
+    }
+
+    /**
+     * Restores a purchase line with its original id and captured price.
+     *
+     * @param purchaseItemId - purchase line id
+     * @param clothingItemPurchased - clothing item on this line
+     * @param quantityPurchased - quantity purchased
+     * @param priceAtTimeOfPurchase - captured price in cents
+     */
+    PurchaseItem(UUID purchaseItemId, Clothing clothingItemPurchased, int quantityPurchased,
+                 int priceAtTimeOfPurchase) {
+        validatePurchaseItemId(purchaseItemId);
         validateClothing(clothingItemPurchased);
         validateQuantity(quantityPurchased);
         validatePrice(priceAtTimeOfPurchase);
+        this.purchaseItemId = purchaseItemId;
         this.clothingItemPurchased = clothingItemPurchased;
         this.quantityPurchased = quantityPurchased;
         this.priceAtTimeOfPurchase = priceAtTimeOfPurchase;
     }
+
+    /**
+     * Checks that the purchase line id exists.
+     *
+     * @param purchaseItemId - purchase line id
+     */
+    private void validatePurchaseItemId(UUID purchaseItemId) {
+        if (purchaseItemId == null) {
+            throw new IllegalArgumentException("Purchase item id cannot be null");
+        }
+    } //validatePurchaseItemId
 
     /**
      * Checks that the clothing item exists.
